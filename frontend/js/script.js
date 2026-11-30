@@ -2903,6 +2903,60 @@ document.addEventListener('DOMContentLoaded', () => {
         return modal;
     }
 
+    // =========================================================================
+    // GESTIÓN SEGURA DE SESIÓN Y PERSISTENCIA (SESSIONSTORAGE / LOCALSTORAGE)
+    // =========================================================================
+    function saveAuthSession(token, user, rememberMe = false) {
+        try {
+            localStorage.removeItem('pget_auth_token');
+            localStorage.removeItem('pget_auth_user');
+            localStorage.removeItem('pget_auth_expiry');
+            sessionStorage.removeItem('pget_auth_token');
+            sessionStorage.removeItem('pget_auth_user');
+            sessionStorage.removeItem('pget_auth_expiry');
+        } catch (e) {}
+
+        const storage = rememberMe ? localStorage : sessionStorage;
+        // Si marcó 'Recordarme': 7 días. Si no (por defecto): 4 horas máximo de sesión activa.
+        const expiry = Date.now() + (rememberMe ? (7 * 24 * 60 * 60 * 1000) : (4 * 60 * 60 * 1000));
+
+        try {
+            storage.setItem('pget_auth_token', token);
+            storage.setItem('pget_auth_user', JSON.stringify(user));
+            storage.setItem('pget_auth_expiry', expiry.toString());
+        } catch (e) {
+            console.warn('No se pudo guardar la sesión:', e);
+        }
+    }
+
+    function updateStoredUser(user) {
+        if (!user) return;
+        const userStr = JSON.stringify(user);
+        try {
+            if (sessionStorage.getItem('pget_auth_token')) {
+                sessionStorage.setItem('pget_auth_user', userStr);
+            }
+            if (localStorage.getItem('pget_auth_token')) {
+                localStorage.setItem('pget_auth_user', userStr);
+            }
+        } catch (e) {}
+    }
+
+    function clearAuthSession() {
+        currentToken = null;
+        currentUser = null;
+        try {
+            localStorage.removeItem('pget_auth_token');
+            localStorage.removeItem('pget_auth_user');
+            localStorage.removeItem('pget_auth_expiry');
+            localStorage.removeItem('pget_session_open');
+            sessionStorage.removeItem('pget_auth_token');
+            sessionStorage.removeItem('pget_auth_user');
+            sessionStorage.removeItem('pget_auth_expiry');
+            sessionStorage.removeItem('pget_session_open');
+        } catch (e) {}
+    }
+
     // Attach interaction events
     function attachModalEvents(modal) {
         if (!modal) return;
@@ -3066,61 +3120,7 @@ document.addEventListener('DOMContentLoaded', () => {
             };
         }
 
-        // =========================================================================
-    // GESTIÓN SEGURA DE SESIÓN Y PERSISTENCIA (SESSIONSTORAGE / LOCALSTORAGE)
-    // =========================================================================
-    function saveAuthSession(token, user, rememberMe = false) {
-        try {
-            localStorage.removeItem('pget_auth_token');
-            localStorage.removeItem('pget_auth_user');
-            localStorage.removeItem('pget_auth_expiry');
-            sessionStorage.removeItem('pget_auth_token');
-            sessionStorage.removeItem('pget_auth_user');
-            sessionStorage.removeItem('pget_auth_expiry');
-        } catch (e) {}
-
-        const storage = rememberMe ? localStorage : sessionStorage;
-        // Si marcó 'Recordarme': 7 días. Si no (por defecto): 4 horas máximo de sesión activa.
-        const expiry = Date.now() + (rememberMe ? (7 * 24 * 60 * 60 * 1000) : (4 * 60 * 60 * 1000));
-
-        try {
-            storage.setItem('pget_auth_token', token);
-            storage.setItem('pget_auth_user', JSON.stringify(user));
-            storage.setItem('pget_auth_expiry', expiry.toString());
-        } catch (e) {
-            console.warn('No se pudo guardar la sesión:', e);
-        }
-    }
-
-    function updateStoredUser(user) {
-        if (!user) return;
-        const userStr = JSON.stringify(user);
-        try {
-            if (sessionStorage.getItem('pget_auth_token')) {
-                sessionStorage.setItem('pget_auth_user', userStr);
-            }
-            if (localStorage.getItem('pget_auth_token')) {
-                localStorage.setItem('pget_auth_user', userStr);
-            }
-        } catch (e) {}
-    }
-
-    function clearAuthSession() {
-        currentToken = null;
-        currentUser = null;
-        try {
-            localStorage.removeItem('pget_auth_token');
-            localStorage.removeItem('pget_auth_user');
-            localStorage.removeItem('pget_auth_expiry');
-            localStorage.removeItem('pget_session_open');
-            sessionStorage.removeItem('pget_auth_token');
-            sessionStorage.removeItem('pget_auth_user');
-            sessionStorage.removeItem('pget_auth_expiry');
-            sessionStorage.removeItem('pget_session_open');
-        } catch (e) {}
-    }
-
-    // Login Form Handler
+        // Login Form Handler
         const loginForm = modal.querySelector('#loginForm');
         const errorMsg = modal.querySelector('#loginError');
         const submitBtn = modal.querySelector('#submitLoginBtn');
@@ -3215,6 +3215,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // Navegación post-login según el rol (Modo Pantalla Completa)
     function handlePostLogin(user) {
         const modal = document.getElementById('loginModal');
+        if (!user || !modal) return;
         const mainContent = document.getElementById('mainModalContent');
         const loginView = modal.querySelector('#loginView');
         const workerView = modal.querySelector('#workerView');
@@ -3229,7 +3230,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const displayName = user.role === 'admin' 
                 ? 'ADMINISTRADOR' 
                 : (user.nombre ? user.nombre.split(' ')[0] : user.username);
-            loginBtn.innerHTML = `<i class="fas fa-user-circle"></i> ${displayName}`;
+            loginBtn.innerHTML = `<i class="fas fa-user-circle"></i> ${escapeHtml(displayName)}`;
         }
 
         if (currentUser) updateStoredUser(currentUser);
